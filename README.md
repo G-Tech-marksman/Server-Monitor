@@ -1,32 +1,24 @@
-# G-Tech Server Monitor — 1.0.0
+# G-Tech Server Monitor — 1.0.1
 
-A read-only Windows Server performance dashboard, designed for Windows Server 2019 x64 with Desktop Experience. The finished Windows executable is portable and does not need a separate installer, a Python runtime, Node, NuGet packages, or a cloud account. It uses the Windows .NET Framework 4.7.2 or newer runtime.
+A read-only Windows Server performance dashboard designed for Windows Server 2019 x64 with Desktop Experience.
 
-## BuildDesk (Windows build agent)
+## BuildDesk — Windows .NET x64 EXE
 
-1. Check out this repository on a **64-bit Windows** build agent with .NET Framework 4.7.2 or newer.
-2. Use the build command from the repository root:
+Set repository to `https://github.com/G-Tech-marksman/Server-Monitor`, branch `main`, project directory empty (root), and target **Windows · .NET x64 EXE**. The project now uses the SDK-style .NET 8 Windows Forms project format required by BuildDesk's dotnet publisher.
 
-   ```cmd
-   build.cmd
-   ```
+BuildDesk's standard command is:
 
-   From PowerShell, run `.\build.ps1` or `cmd /c build.cmd`.
-3. The build runs a lightweight formatting/CSV self-test and outputs:
-
-   ```
-   dist\G-Tech-Server-Monitor.exe
-   ```
-
-   Set BuildDesk's artifact/output path to `dist/G-Tech-Server-Monitor.exe`.
-
-If your build agent has Visual Studio/MSBuild and the .NET Framework 4.7.2 targeting pack, another option is:
-
-```cmd
-msbuild G-Tech.ServerMonitor.csproj /p:Configuration=Release /p:Platform=x64
+```sh
+dotnet publish G-Tech.ServerMonitor.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableWindowsTargeting=true -o published
 ```
 
-A Linux-only BuildDesk runner cannot use the included .NET Framework build script; select a Windows agent.
+The intended artifact is `published/G-Tech-Server-Monitor.exe`. The project enables single-file compression, disables symbols and ReadyToRun, and bundles native runtime components. The result includes the Windows .NET runtime and does not require a separate .NET installation. It may extract bundled native runtime components into the user's runtime extraction directory on first launch. No third-party NuGet packages are required, but the .NET SDK needs access to its standard Windows targeting and runtime packs.
+
+**BuildDesk file-size failure:** if the subprocess still terminates with `SIGXFSZ`, the Linux worker's file-size limit (RLIMIT_FSIZE) is preventing a file write. Inspect the BuildDesk worker limit and the preceding publish log. Compression may help the final artifact but will not necessarily reduce intermediate files. An administrator must choose a suitably bounded limit for the Windows .NET publish worker or use the alternative Windows Framework build; do not disable all resource limits.
+
+### Alternative: smaller Framework EXE on a Windows build agent
+
+From the repository root on 64-bit Windows with .NET Framework 4.7.2 or later, use `build.cmd` or `.\\build.ps1`. This compiles the same C# source with the Windows Framework compiler, runs the formatting/CSV self-test and writes `dist\\G-Tech-Server-Monitor.exe`. This small alternative uses the installed .NET Framework rather than bundling .NET 8. A Linux-only runner cannot execute this script.
 
 ## Deploy
 

@@ -14,8 +14,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("G-Tech Server Monitor")]
 [assembly: AssemblyProduct("G-Tech Server Monitor")]
 [assembly: AssemblyCompany("G-Tech")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 [assembly: AssemblyDescription("Local Windows Server performance dashboard")]
 
 namespace GTech.ServerMonitor {
@@ -280,7 +280,7 @@ namespace GTech.ServerMonitor {
             Performance(g);Server(g);Drives(g);Processes(g);
             string stamp=view.Now.Time==DateTime.MinValue?"Starting telemetry":("Sampled "+view.Now.Time.ToString("HH:mm:ss")+"  |  "+(view.Adapters<0?"Network unavailable":view.Adapters+" active adapter(s)")+"  |  "+view.History.Length+" readings");
             T(g,stamp,22,793,850,21,11,MUTED);
-            T(g,DateTime.Now<noteUntil?note:"LOCAL ONLY  /  Space = pause  /  Ctrl+S = export  /  v1.0.0",660,793,598,21,11,DIM,false,StringAlignment.Far);
+            T(g,DateTime.Now<noteUntil?note:"LOCAL ONLY  /  Space = pause  /  Ctrl+S = export  /  v1.0.1",660,793,598,21,11,DIM,false,StringAlignment.Far);
         }
         private PointF ToLogical(Point p){return new PointF((p.X-offsetX)/Math.Max(0.01f,scale),(p.Y-offsetY)/Math.Max(0.01f,scale));}
         private bool Hit(RectangleF r){return r.Contains(mouse);}

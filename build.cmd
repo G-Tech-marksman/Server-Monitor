@@ -12,7 +12,7 @@ if not exist "%CSC%" (
 if not exist "dist" mkdir "dist"
 if exist "%OUT%" del /q "%OUT%"
 echo Building G-Tech Server Monitor...
-"%CSC%" /nologo /target:winexe /platform:x64 /langversion:5 /optimize+ /out:"%OUT%" /win32manifest:app.manifest /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.ServiceProcess.dll Monitor.cs Dashboard.cs
+"%CSC%" /nologo /target:winexe /platform:x64 /langversion:5 /optimize+ /out:"%OUT%" /win32manifest:app.manifest /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll Monitor.cs Dashboard.cs
 if errorlevel 1 goto fail
 if not exist "%OUT%" goto fail
 echo Running self-test...

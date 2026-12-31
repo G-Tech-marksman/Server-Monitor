@@ -6,7 +6,6 @@ using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
-using System.ServiceProcess;
 using System.Text;
 using System.Threading;
 using Microsoft.Win32;
@@ -59,9 +58,9 @@ namespace GTech.ServerMonitor {
     }
 
     internal sealed class PdhReader : IDisposable {
-        [DllImport("pdh.dll", CharSet=CharSet.Unicode)]
+        [DllImport("pdh.dll", EntryPoint="PdhOpenQueryW", CharSet=CharSet.Unicode, ExactSpelling=true)]
         private static extern uint PdhOpenQuery(string source, IntPtr user, out IntPtr query);
-        [DllImport("pdh.dll", EntryPoint="PdhAddEnglishCounterW", CharSet=CharSet.Unicode)]
+        [DllImport("pdh.dll", EntryPoint="PdhAddEnglishCounterW", CharSet=CharSet.Unicode, ExactSpelling=true)]
         private static extern uint AddCounter(IntPtr query, string path, IntPtr user, out IntPtr counter);
         [DllImport("pdh.dll")] private static extern uint PdhCollectQueryData(IntPtr query);
         [DllImport("pdh.dll")] private static extern uint PdhCloseQuery(IntPtr query);
@@ -251,14 +250,49 @@ namespace GTech.ServerMonitor {
                 procTime=now;processes=list.ToArray();
             }catch{processCount=-1;processes=new ProcRow[0];}
         }
+        // Query Windows Service Control Manager directly. No NuGet package,
+        // elevated access or service modification is required.
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeServiceStatus {
+            public uint Type, State, ControlsAccepted, Win32ExitCode,
+                ServiceSpecificExitCode, CheckPoint, WaitHint;
+        }
+        [DllImport("advapi32.dll", EntryPoint="OpenSCManagerW", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)]
+        private static extern IntPtr OpenSCManager(string machine, string database, uint access);
+        [DllImport("advapi32.dll", EntryPoint="OpenServiceW", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)]
+        private static extern IntPtr OpenService(IntPtr manager, string name, uint access);
+        [DllImport("advapi32.dll", SetLastError=true)]
+        private static extern bool QueryServiceStatus(IntPtr service, out NativeServiceStatus status);
+        [DllImport("advapi32.dll", SetLastError=true)]
+        private static extern bool CloseServiceHandle(IntPtr handle);
+        private static string ServiceState(uint state) {
+            string[] states={"Unavailable","Stopped","StartPending","StopPending","Running","ContinuePending","PausePending","Paused"};
+            return state<states.Length?states[(int)state]:"Unavailable";
+        }
         private void ReadServices() {
             string[] names={"EventLog","TermService","WinRM","W32Time"};
             string[] labels={"Event Log","Remote Desktop","WinRM","Windows Time"};
             var rows=new List<ServiceRow>();
-            for(int i=0;i<names.Length;i++){
-                string state="Unavailable";
-                try{using(var c=new ServiceController(names[i]))state=c.Status.ToString();}catch{}
-                rows.Add(new ServiceRow{Name=labels[i],State=state});
+            IntPtr manager=IntPtr.Zero;
+            try { manager=OpenSCManager(null,null,0x0001); } catch {}
+            try {
+                for(int i=0;i<names.Length;i++){
+                    string state="Unavailable";
+                    IntPtr serviceHandle=IntPtr.Zero;
+                    try {
+                        if(manager!=IntPtr.Zero) {
+                            serviceHandle=OpenService(manager,names[i],0x0004);
+                            NativeServiceStatus status;
+                            if(serviceHandle!=IntPtr.Zero && QueryServiceStatus(serviceHandle,out status))
+                                state=ServiceState(status.State);
+                        }
+                    } catch {} finally {
+                        if(serviceHandle!=IntPtr.Zero) CloseServiceHandle(serviceHandle);
+                    }
+                    rows.Add(new ServiceRow{Name=labels[i],State=state});
+                }
+            } finally {
+                if(manager!=IntPtr.Zero) CloseServiceHandle(manager);
             }
             services=rows.ToArray();
         }
