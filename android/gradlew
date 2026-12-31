@@ -1,0 +1,5 @@
+#!/bin/sh
+# BuildDesk provides a compatible Gradle installation on the Android worker.
+set -eu
+cd "$(dirname "$0")"
+exec gradle "$@"

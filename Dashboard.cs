@@ -14,26 +14,39 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("G-Tech Server Monitor")]
 [assembly: AssemblyProduct("G-Tech Server Monitor")]
 [assembly: AssemblyCompany("G-Tech")]
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
-[assembly: AssemblyDescription("Local Windows Server performance dashboard")]
+[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyDescription("Local and remote Windows Server performance dashboard")]
 
 namespace GTech.ServerMonitor {
     internal static class Program {
         [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
         [STAThread] private static void Main(string[] args) {
+            if(args.Length>0 && args[0]=="--service") {Environment.ExitCode=ServiceNative.Run();return;}
             if(args.Length>0 && args[0]=="--self-test") {
                 try{
                     if(Format.Size(1024)!="1.0 KiB" || Format.Pct(35.5)!="35.5%" || Format.Uptime(90061000)!="1d 01h 01m")throw new Exception("format");
                     var s=new Snapshot();s.Host="test";s.History=new[]{new Sample{Time=new DateTime(2026,1,1),Cpu=23.5}};
                     var w=new StringWriter();Format.Export(w,s);if(!w.ToString().Contains(",\"test\",23.50,"))throw new Exception("CSV");
+                    if(!Pairing.TryDecode(Pairing.Encode(new string('A',64),new string('B',64)),out string pin,out string token)||!Wire.Authenticated(Wire.Request(token),token)||Wire.Authenticated(Wire.Request(token),new string('C',64)))throw new Exception("pairing");
+                    if(!SourceFilter.Allows(System.Net.IPAddress.Parse("192.0.2.14"),"192.0.2.0/24")||SourceFilter.Allows(System.Net.IPAddress.Parse("198.51.100.14"),"192.0.2.0/24"))throw new Exception("source filter");
+                    var decoded=System.Text.Json.JsonSerializer.Deserialize<Snapshot>(Wire.SnapshotBytes(s),Wire.Json);Wire.Validate(decoded);if(decoded.History.Length!=1)throw new Exception("wire");
                     Environment.ExitCode=0;
                 }catch{Environment.ExitCode=1;}return;
             }
             try{SetProcessDPIAware();}catch{}
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new Dashboard());
+            string mode=args.Length>0?args[0].ToLowerInvariant():"";
+            if(mode=="" && System.IO.Path.GetFileNameWithoutExtension(Environment.ProcessPath).EndsWith("-Client",StringComparison.OrdinalIgnoreCase))mode="--client";
+            if(mode=="" && System.IO.Path.GetFileNameWithoutExtension(Environment.ProcessPath).EndsWith("-Setup",StringComparison.OrdinalIgnoreCase))mode="--setup";
+            if(mode=="--setup"||mode=="--uninstall") {
+                if(!ServerInstaller.IsAdmin()) {if(!ServerInstaller.RequestElevation(mode))MessageBox.Show("Administrator access is required.");return;}
+                Application.Run(new SetupForm(mode=="--uninstall"));
+            } else if(mode=="--client") {
+                using(var dialog=new ConnectForm())if(dialog.ShowDialog()==DialogResult.OK)Application.Run(new Dashboard(new RemoteSource(dialog.Settings)));
+            } else if(mode=="--local")Application.Run(new Dashboard(new Collector()));
+            else Application.Run(new LauncherForm());
         }
     }
 
@@ -42,7 +55,7 @@ namespace GTech.ServerMonitor {
         private static readonly Color TEXT=C(237,242,248), MUTED=C(155,171,190), DIM=C(106,125,147), GRID=C(39,50,64);
         private static readonly Color TEAL=C(53,218,182), BLUE=C(94,175,255), PURPLE=C(177,151,255), AMBER=C(255,188,95), RED=C(255,113,125);
         private const float W=1280,H=820;
-        private readonly Collector collector=new Collector();
+        private readonly IMonitorSource collector;
         private readonly Timer timer=new Timer();
         private Snapshot view=new Snapshot();
         private bool paused, sortMemory;
@@ -55,8 +68,9 @@ namespace GTech.ServerMonitor {
         private readonly RectangleF pauseButton=new RectangleF(1008,24,102,39), exportButton=new RectangleF(1121,24,137,39);
         private readonly RectangleF cpuSort=new RectangleF(1081,551,75,28), ramSort=new RectangleF(1161,551,75,28);
         private readonly RectangleF diskBack=new RectangleF(525,551,33,28), diskNext=new RectangleF(563,551,33,28);
-        public Dashboard() {
-            Text="G-Tech Server Monitor";StartPosition=FormStartPosition.CenterScreen;
+        public Dashboard(IMonitorSource source) {
+            collector=source;view=source.Read();
+            Text=source.IsRemote?"G-Tech Server Monitor — Remote":"G-Tech Server Monitor";StartPosition=FormStartPosition.CenterScreen;
             ClientSize=new Size(1280,820);MinimumSize=new Size(800,560);
             AutoScaleMode=AutoScaleMode.None;BackColor=BG;KeyPreview=true;
             SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
@@ -162,9 +176,9 @@ namespace GTech.ServerMonitor {
             T(g,"G-TECH",81,18,130,25,12,TEAL,true);
             T(g,"Server Monitor",80,38,370,35,29,TEXT,true);
             T(g,view.Host+"  /  "+view.OS,405,39,446,25,14,MUTED);
-            double age=view.Now.Time==DateTime.MinValue?99999:(DateTime.Now-view.Now.Time).TotalSeconds;
-            string label=paused?"PAUSED":view.Now.Time==DateTime.MinValue?"STARTING":age>5?"STALE":"LIVE";
-            Color c=paused||age>5?AMBER:TEAL;
+            bool fresh=collector.IsFresh;
+            string label=paused?"PAUSED":fresh?"LIVE":view.Now.Time==DateTime.MinValue?"STARTING":"STALE";
+            Color c=paused||!fresh?AMBER:TEAL;
             Badge(g,R(891,29,99,28),label,c);
             Button(g,pauseButton,paused?"Resume":"Pause",paused);
             Button(g,exportButton,"Export CSV");
@@ -189,8 +203,8 @@ namespace GTech.ServerMonitor {
             T(g,"Latest",663,482,102,21,11,DIM,false,StringAlignment.Far);
         }
         private string Health(out Color color,out string detail){
-            if(view.Now.Time==DateTime.MinValue||(!paused&&(DateTime.Now-view.Now.Time).TotalSeconds>5)){
-                color=AMBER;detail="Waiting for current telemetry";return "CHECK DATA";
+            if(view.Now.Time==DateTime.MinValue||(!paused&&!collector.IsFresh)){
+                color=AMBER;detail=collector.IsRemote?collector.Status:"Waiting for current telemetry";return "CHECK DATA";
             }
             Volume full=view.Volumes.FirstOrDefault(d=>d.Used>=90);
             if(full!=null){color=AMBER;detail=full.Name+" is at least 90% full";return "ATTENTION";}
@@ -279,8 +293,8 @@ namespace GTech.ServerMonitor {
             RateMetric(g,960,"Network traffic","RECEIVE",Format.Rate(view.Now.Rx),"SEND",Format.Rate(view.Now.Tx),TEAL,BLUE,s=>s.Rx,s=>s.Tx);
             Performance(g);Server(g);Drives(g);Processes(g);
             string stamp=view.Now.Time==DateTime.MinValue?"Starting telemetry":("Sampled "+view.Now.Time.ToString("HH:mm:ss")+"  |  "+(view.Adapters<0?"Network unavailable":view.Adapters+" active adapter(s)")+"  |  "+view.History.Length+" readings");
-            T(g,stamp,22,793,850,21,11,MUTED);
-            T(g,DateTime.Now<noteUntil?note:"LOCAL ONLY  /  Space = pause  /  Ctrl+S = export  /  v1.0.1",660,793,598,21,11,DIM,false,StringAlignment.Far);
+            T(g,collector.IsRemote?collector.Status+"  |  "+stamp:stamp,22,793,750,21,11,MUTED);
+            T(g,DateTime.Now<noteUntil?note:(collector.IsRemote?"REMOTE / TLS":"LOCAL")+"  /  Space = pause  /  Ctrl+S = export  /  v2.0.0",660,793,598,21,11,DIM,false,StringAlignment.Far);
         }
         private PointF ToLogical(Point p){return new PointF((p.X-offsetX)/Math.Max(0.01f,scale),(p.Y-offsetY)/Math.Max(0.01f,scale));}
         private bool Hit(RectangleF r){return r.Contains(mouse);}

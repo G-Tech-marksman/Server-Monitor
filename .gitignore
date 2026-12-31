@@ -4,3 +4,6 @@ obj/
 .vs/
 *.user
 *.suo
+android/.gradle/
+android/**/build/
+published/

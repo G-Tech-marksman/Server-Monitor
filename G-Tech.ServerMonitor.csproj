@@ -6,7 +6,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>GTech.ServerMonitor</RootNamespace>
     <AssemblyName>G-Tech-Server-Monitor</AssemblyName>
-    <Version>1.0.1</Version>
+    <Version>2.0.0</Version>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>

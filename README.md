@@ -1,46 +1,57 @@
-# G-Tech Server Monitor — 1.0.1
+# G-Tech Server Monitor — 2.0.0
+A read-only Windows Server 2019 x64 performance dashboard with Windows service installation, a Windows remote client and an Android client.
 
-A read-only Windows Server performance dashboard designed for Windows Server 2019 x64 with Desktop Experience.
+## Build with BuildDesk
 
-## BuildDesk — Windows .NET x64 EXE
+Create two separate BuildDesk projects using the same GitHub repository **https://github.com/G-Tech-marksman/Server-Monitor** and branch **main**.
 
-Set repository to `https://github.com/G-Tech-marksman/Server-Monitor`, branch `main`, project directory empty (root), and target **Windows · .NET x64 EXE**. The project now uses the SDK-style .NET 8 Windows Forms project format required by BuildDesk's dotnet publisher.
+| Project | Build target | Project directory | Artifact |
+| --- | --- | --- | --- |
+| Server Monitor Windows | Windows · .NET x64 EXE | empty (root) | G-Tech-Server-Monitor.exe |
+| Server Monitor Android | Android Gradle APK | android | app/build/outputs/apk/debug/app-debug.apk |
 
-BuildDesk's standard command is:
+No GitHub token is needed while the repository is public. No server password, pairing code, certificate or signing key belongs in GitHub.
 
+The Windows SDK-style project uses BuildDesk's existing .NET 8 publish command:
 ```sh
 dotnet publish G-Tech.ServerMonitor.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableWindowsTargeting=true -o published
 ```
+The EXE contains the runtime. Single-file compression remains enabled. If a Linux worker returns SIGXFSZ, an administrator should inspect its bounded per-file resource limit. Windows Forms is not trimmed. To build manually on a Windows machine with a compatible SDK, run `build.cmd`; this publishes to dist and runs a lightweight self-test.
 
-The intended artifact is `published/G-Tech-Server-Monitor.exe`. The project enables single-file compression, disables symbols and ReadyToRun, and bundles native runtime components. The result includes the Windows .NET runtime and does not require a separate .NET installation. It may extract bundled native runtime components into the user's runtime extraction directory on first launch. No third-party NuGet packages are required, but the .NET SDK needs access to its standard Windows targeting and runtime packs.
+The Android Gradle project is in android/; see its README for toolchain and APK signing notes.
 
-**BuildDesk file-size failure:** if the subprocess still terminates with `SIGXFSZ`, the Linux worker's file-size limit (RLIMIT_FSIZE) is preventing a file write. Inspect the BuildDesk worker limit and the preceding publish log. Compression may help the final artifact but will not necessarily reduce intermediate files. An administrator must choose a suitably bounded limit for the Windows .NET publish worker or use the alternative Windows Framework build; do not disable all resource limits.
+## Install the Windows server
 
-### Alternative: smaller Framework EXE on a Windows build agent
+1. Copy the published G-Tech-Server-Monitor.exe to your Windows Server 2019 Desktop Experience machine.
+2. Open it and choose **Install / manage server service**, then accept the UAC administrator prompt.
+3. Set the listen address (default 0.0.0.0 for IPv4), TCP port (default 9443), and the allowed LAN/VPN source. LocalSubnet works for directly connected networks; for a routed VPN enter a specific client IP or CIDR (e.g. 192.168.50.0/24). The installer validates the source list and can add a Windows Firewall rule restricted to this executable, TCP port and allowed sources. A public Any rule is not supported.
+4. Click **Install / update and start**. The installer copies the EXE into `C:\Program Files\G-Tech\Server Monitor\`, registers the **G-Tech Server Monitor** service (internal name GTechServerMonitor) with automatic startup, and verifies a local authenticated TLS connection.
+5. Copy the private GTM1 pairing code. Keep it confidential; it combines the identity pin and a randomly generated access token. The setup window shows local addresses to help identify the correct LAN/VPN IP.
 
-From the repository root on 64-bit Windows with .NET Framework 4.7.2 or later, use `build.cmd` or `.\\build.ps1`. This compiles the same C# source with the Windows Framework compiler, runs the formatting/CSV self-test and writes `dist\\G-Tech-Server-Monitor.exe`. This small alternative uses the installed .NET Framework rather than bundling .NET 8. A Linux-only runner cannot execute this script.
+The service runs without user logon under Windows **LocalService**, not LocalSystem. Some protected process and performance counters may be unavailable under that account; their values are shown as missing. The configuration and PKCS#12 certificate are stored in an ACL-restricted folder under `C:\ProgramData\G-Tech Server Monitor\`. The service log is in its Logs subfolder. No remote write, shell, process termination or service-control endpoint is provided.
 
-## Deploy
+## Windows remote client
 
-Copy the EXE to a folder on the Windows Server 2019 machine, e.g. `C:\G-Tech\ServerMonitor\`.
-Open it within an interactive Windows desktop or Remote Desktop session. Server Core without a desktop cannot host the GUI. It can run as a normal user; some protected process or performance-counter values may require elevated privileges. The app is unsigned; review the source and your organization's software execution policy before running it.
+Use the same portable EXE on another Windows x64 PC, select **Connect to a remote server**, and enter the server's reachable LAN/VPN address, port and complete GTM1 pairing code. The Windows client uses the same detailed dashboard as local mode. It reconnects automatically. To launch directly, use:
+```cmd
+G-Tech-Server-Monitor.exe --client
+```
+You may also rename a copy to G-Tech-Server-Monitor-Client.exe (opens connection directly). A copy named G-Tech-Server-Monitor-Setup.exe opens Windows service setup. These are role aliases of the same single-file binary, not different builds. No client installation is required.
 
-## Monitoring
+## Android remote client
 
-- Real-time CPU percentage, physical RAM usage, disk read/write throughput, and network receive/send.
-- Up to 120 recent sample points, approximately two minutes at the normal one-second cadence.
-- Fixed-volume capacities, used and free space; use page arrows if there are more than four.
-- Top five local processes, sorted by CPU or working-set memory; inaccessible values show a dash.
-- Hostname, Windows version/build, uptime, CPU name, process count and selected service statuses.
-- Optional first NVIDIA GPU utilization, VRAM and temperature if a compatible NVIDIA driver and `nvidia-smi.exe` are present in System32 or the standard NVSMI installation folder. CPU temperature and SMART disk health are not collected.
-- A resource warning when CPU, RAM or a visible fixed volume reaches 90%. "Normal" is limited to those counters, not a comprehensive server-health diagnosis.
-- **Pause / Resume** freezes or resumes the displayed view; the collector continues sampling in the background.
-- **Export CSV** saves the displayed rolling history to a location you choose. Unavailable readings are blank in CSV and a dash in the UI.
+Install the APK built from the android project, open the app on your LAN/VPN, and enter the same address, port and pairing code. It shows CPU/RAM graphs, disk and network speed, GPU readings if available, uptime, services, storage, and sortable top CPU/RAM processes. It refreshes automatically while visible and stops polling when backgrounded.
 
-Keyboard shortcuts: **Space** (pause/resume), **Ctrl+S** (export).
+## Security and administration
 
-## Data and scope
+- Both clients require the pairing code, verify the pinned SHA-256 certificate before sending credentials, and use TLS 1.2. The server checks the 256-bit random token in constant time and independently restricts connections to allowed source networks. Do not forward TCP 9443 directly to the internet; use your private VPN.
+- The service stores recent readings in memory and only returns read-only monitoring snapshots. No credentials are stored by either client after closing, and the server never sends its pairing token in telemetry.
+- Reopen setup to change the port or source range. Upgrades retain the certificate and pairing token when valid. Selecting **Rotate pairing key** revokes prior codes; existing clients must receive the new code. Certificate renewal also requires re-pairing.
+- The installer registers the program in Windows Programs and Features. Uninstall stops/removes the service, its named firewall rule and program registration. It retains ACL-protected pairing data for reinstall. If the running EXE cannot be deleted, deletion is scheduled on reboot; reboot before reinstalling.
+- For users running the same EXE directly, **Open local dashboard** reads performance without exposing any network port.
 
-This first version monitors the **local** server where it runs, not another host over the network. It makes no network connections and changes no services, registry settings, processes or firewall rules. It reads the registry only for operating-system/CPU identification. The application keeps the rolling history only in memory unless a CSV is exported. Network traffic aggregates active non-loopback interfaces for which statistics can be read; virtual or tunnel interfaces may count traffic more than once. Disk activity uses the Windows PhysicalDisk total counter; storage capacities represent visible fixed volumes, not individual hardware SMART measurements. Service status is informational: a stopped optional service may be intentional.
+## Metrics and limitations
 
-CPU totals use English PDH counter names, with GetSystemTimes fallback; the fallback and process CPU normalization may be limited on multi-processor-group systems or restricted CPU affinity. Disk PDH counters and process details are access/counter dependent. The sampling worker runs separately from the UI; an unavailable metric is displayed as missing rather than fabricated.
+CPU, RAM, physical disk throughput, fixed volume space, active network throughput, 120-sample CPU/RAM history, uptime, process and selected service statuses, and optional NVIDIA GPU telemetry. Network totals may double count VPN or virtual adapters. GPU telemetry requires a compatible NVIDIA utility. CPU temperature and SMART disk health are not collected. The warning threshold is 90% CPU/RAM/visible disk utilization; it is not a comprehensive health diagnosis. Remote process data is limited to the top 20 CPU and top 20 memory consumers. Windows supports pause and CSV export from the displayed snapshot.
+
+The repository's build configuration is prepared for BuildDesk. Windows install/service and TLS behavior must be verified on the target server; Android compilation, APK signing and actual device/network behavior require BuildDesk and device testing.

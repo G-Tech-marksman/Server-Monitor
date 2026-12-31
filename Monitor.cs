@@ -12,18 +12,23 @@ using Microsoft.Win32;
 
 namespace GTech.ServerMonitor {
     internal sealed class Sample {
+        public Sample() {}
         public DateTime Time;
         public double Cpu = -1, Ram = -1, Read = -1, Write = -1, Rx = -1, Tx = -1;
     }
     internal sealed class Volume {
+        public Volume() {}
         public string Name, Label; public long Total, Free;
         public double Used { get { return Total > 0 ? Math.Max(0, Math.Min(100, 100.0 * (Total - Free) / Total)) : 0; } }
     }
     internal sealed class ProcRow {
+        public ProcRow() {}
         public string Name; public int Pid; public double Cpu = -1; public long Ram = -1;
     }
-    internal sealed class ServiceRow { public string Name, State; }
+    internal sealed class ServiceRow {
+        public ServiceRow() {} public string Name, State; }
     internal sealed class Snapshot {
+        public Snapshot() {}
         public Sample Now = new Sample();
         public string Host = Environment.MachineName, OS = "Windows", CPUName = "Processor", GPU = "No NVIDIA sensor data";
         public int Logical = Environment.ProcessorCount, ProcessCount = -1, Adapters = -1;
@@ -100,7 +105,7 @@ namespace GTech.ServerMonitor {
         }
     }
 
-    internal sealed class Collector : IDisposable {
+    internal sealed class Collector : IMonitorSource {
         [StructLayout(LayoutKind.Sequential)]
         private struct MemoryInfo {
             public uint Length, Load; public ulong Total, Available, PageTotal, PageAvailable, VirtualTotal, VirtualAvailable, Extended;
@@ -131,6 +136,9 @@ namespace GTech.ServerMonitor {
             worker=new Thread(Loop); worker.IsBackground=true; worker.Name="G-Tech telemetry"; worker.Start();
         }
         public Snapshot Read() {lock(gate){return current;}}
+        public bool IsRemote=>false;
+        public bool IsFresh {get {lock(gate)return current.Now.Time!=DateTime.MinValue && DateTime.Now-current.Now.Time<TimeSpan.FromSeconds(6);}}
+        public string Status=>IsFresh?"Local telemetry":"Waiting for local telemetry";
         private static string RegistryText(string path,string key,string fallback) {
             try{ using(RegistryKey r=Registry.LocalMachine.OpenSubKey(path)){object v=r==null?null:r.GetValue(key);return v==null?fallback:v.ToString().Trim();} }catch {return fallback;}
         }
