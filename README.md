@@ -18,7 +18,7 @@ dotnet publish G-Tech.ServerMonitor.csproj -c Release -r win-x64 --self-containe
 ```
 The EXE contains the runtime. Single-file compression remains enabled. If a Linux worker returns SIGXFSZ, an administrator should inspect its bounded per-file resource limit. Windows Forms is not trimmed. To build manually on a Windows machine with a compatible SDK, run `build.cmd`; this publishes to dist and runs a lightweight self-test.
 
-The Android Gradle project is in android/. The repository-root gradlew launcher delegates to that directory when BuildDesk runs its fixed root-level build command. See the Android README for toolchain and APK signing notes.
+The Android Gradle project is in android/. The repository-root gradlew launcher delegates to that directory when BuildDesk runs its fixed root-level build command. The checked-in official Gradle 8.11.1 Wrapper downloads and verifies its distribution when not already cached; no system-wide Gradle installation is necessary. See the Android README for toolchain and APK signing notes.
 
 ## Install the Windows server
 
