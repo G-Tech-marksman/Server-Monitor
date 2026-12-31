@@ -6,10 +6,10 @@ Native Android Java client for the Windows Server Monitor 2.0 service. No Androi
 
 - Repository: https://github.com/G-Tech-marksman/Server-Monitor
 - Branch: main
-- Project directory: android
+- Project directory: leave empty (repository root). The root gradlew launcher runs the Android project.
 - Target: Android Gradle APK
-- Standard build: `gradle assembleDebug` (or `./gradlew assembleDebug`, which delegates to BuildDesk's installed Gradle).
-- Debug output: `app/build/outputs/apk/debug/app-debug.apk`.
+- Standard build: `sh gradlew --no-daemon assembleDebug` from the repository root. The launcher delegates to BuildDesk's installed Gradle in android/.
+- Debug output: `android/app/build/outputs/apk/debug/app-debug.apk` from the repository root.
 
 The project uses JDK 17, Android Gradle Plugin 8.7.3, compatible Gradle 8.9+, Android SDK 35, minSdk 26. A compatible installed SDK/Gradle or reachable standard dependency cache is needed on the worker. A production release must be signed with the user's own stable Android signing key; no signing secret is included in the repository.
 

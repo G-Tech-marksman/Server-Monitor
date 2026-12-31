@@ -8,7 +8,7 @@ Create two separate BuildDesk projects using the same GitHub repository **https:
 | Project | Build target | Project directory | Artifact |
 | --- | --- | --- | --- |
 | Server Monitor Windows | Windows · .NET x64 EXE | empty (root) | G-Tech-Server-Monitor.exe |
-| Server Monitor Android | Android Gradle APK | android | app/build/outputs/apk/debug/app-debug.apk |
+| Server Monitor Android | Android Gradle APK | empty (root) | android/app/build/outputs/apk/debug/app-debug.apk |
 
 No GitHub token is needed while the repository is public. No server password, pairing code, certificate or signing key belongs in GitHub.
 
@@ -18,7 +18,7 @@ dotnet publish G-Tech.ServerMonitor.csproj -c Release -r win-x64 --self-containe
 ```
 The EXE contains the runtime. Single-file compression remains enabled. If a Linux worker returns SIGXFSZ, an administrator should inspect its bounded per-file resource limit. Windows Forms is not trimmed. To build manually on a Windows machine with a compatible SDK, run `build.cmd`; this publishes to dist and runs a lightweight self-test.
 
-The Android Gradle project is in android/; see its README for toolchain and APK signing notes.
+The Android Gradle project is in android/. The repository-root gradlew launcher delegates to that directory when BuildDesk runs its fixed root-level build command. See the Android README for toolchain and APK signing notes.
 
 ## Install the Windows server
 

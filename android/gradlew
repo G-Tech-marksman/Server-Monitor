@@ -1,5 +1,15 @@
 #!/bin/sh
-# BuildDesk provides a compatible Gradle installation on the Android worker.
+# Use the Gradle installation provided by the BuildDesk Android worker.
 set -eu
 cd "$(dirname "$0")"
-exec gradle "$@"
+if command -v gradle >/dev/null 2>&1; then
+    exec gradle "$@"
+fi
+if [ -n "${GRADLE_HOME:-}" ] && [ -x "$GRADLE_HOME/bin/gradle" ]; then
+    exec "$GRADLE_HOME/bin/gradle" "$@"
+fi
+for gradle_bin in "${GRADLE_USER_HOME:-${HOME:-/tmp}/.gradle}"/wrapper/dists/gradle-8.*-bin/*/gradle-8.*/bin/gradle /opt/gradle/gradle-8.*/bin/gradle /opt/gradle-8.*/bin/gradle; do
+    if [ -x "$gradle_bin" ]; then exec "$gradle_bin" "$@"; fi
+done
+echo "BuildDesk Android worker: Gradle not found. Install/provision Gradle 8.9+ (JDK 17) or set GRADLE_HOME." >&2
+exit 127
