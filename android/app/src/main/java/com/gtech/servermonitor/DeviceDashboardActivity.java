@@ -31,6 +31,9 @@ public final class DeviceDashboardActivity extends Activity {
     private CpuStats.Counters directPrevious;
     private long[] hardwareTotal,hardwareActive;
     private AdvancedCpu advanced;
+    private ShizukuSetup shizukuSetup;
+    private TextView shizukuStatus;
+    private Button setupButton;
     private TextView advancedStatus;
     private Button advancedButton;
     private Sample latest;
@@ -58,12 +61,12 @@ public final class DeviceDashboardActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
-        updater=new GitHubUpdater(this);advanced=new AdvancedCpu(this,()->refreshAdvanced());
+        updater=new GitHubUpdater(this);shizukuSetup=new ShizukuSetup(this,()->refreshAdvanced());advanced=new AdvancedCpu(this,()->refreshAdvanced(),()->shizukuSetup.action());
         buildPage();
     }
-    @Override protected void onResume(){super.onResume();active=true;resetRates();if(!paused){advanced.start();tick.run();}else render();if(updater!=null)updater.onResume();}
+    @Override protected void onResume(){super.onResume();active=true;resetRates();if(!paused){advanced.start();tick.run();}else render();if(updater!=null)updater.onResume();if(shizukuSetup!=null)shizukuSetup.onResume();}
     @Override protected void onPause(){active=false;ui.removeCallbacks(tick);if(advanced!=null)advanced.stop();super.onPause();}
-    @Override protected void onDestroy(){ui.removeCallbacksAndMessages(null);if(updater!=null)updater.destroy();if(advanced!=null)advanced.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){ui.removeCallbacksAndMessages(null);if(updater!=null)updater.destroy();if(advanced!=null)advanced.destroy();if(shizukuSetup!=null)shizukuSetup.destroy();super.onDestroy();}
     @Override public void onConfigurationChanged(Configuration c){
         super.onConfigurationChanged(c);int y=scroll==null?0:scroll.getScrollY();buildPage();scroll.post(()->scroll.scrollTo(0,y));
     }
@@ -125,6 +128,13 @@ public final class DeviceDashboardActivity extends Activity {
         gap(root,8);r=row();r.setGravity(Gravity.TOP);networkRx=new Metric(r,"NETWORK RX",TEAL,2,-1,false,0);networkTx=new Metric(r,"NETWORK TX",BLUE,3,-1,false,1);add(root,r,-2);gap(root,12);
         LinearLayout cpuPanel=panel(root,"CPU diagnostics");
         advancedStatus=info(cpuPanel,"System CPU readings depend on device access.");
+        gap(cpuPanel,8);
+        shizukuStatus=info(cpuPanel,"Checking Shizuku…");
+        setupButton=btn("Install Shizuku",true);
+        Button settings=btn("Developer settings",false);
+        setupButton.setOnClickListener(v->shizukuSetup.action());
+        settings.setOnClickListener(v->shizukuSetup.developerSettings());
+        actions(cpuPanel,setupButton,settings);gap(cpuPanel,8);
         advancedButton=btn("Enable advanced CPU",false);add(cpuPanel,advancedButton,46);
         advancedButton.setOnClickListener(v->advanced.toggle());refreshAdvanced();
         LinearLayout h=panel(root,"Live history");tabs=new Button[]{btn("CPU / RAM",false),btn("Network",false),btn("Battery",false)};
@@ -153,6 +163,10 @@ public final class DeviceDashboardActivity extends Activity {
         if(advancedStatus==null||advancedButton==null||advanced==null)return;
         advancedStatus.setText((latest!=null&&latest.cpu>=0?"CPU source: "+latest.cpuSource+"\n":"")+advanced.status());
         advancedButton.setText(advanced.enabled()?"Disable advanced CPU":"Enable advanced CPU");
+        if(shizukuSetup!=null&&shizukuStatus!=null&&setupButton!=null){
+            shizukuStatus.setText(shizukuSetup.status());setupButton.setText(shizukuSetup.actionLabel());
+            setupButton.setEnabled(!shizukuSetup.busy());
+        }
     }
     private double hardwareCpu(){
         try{

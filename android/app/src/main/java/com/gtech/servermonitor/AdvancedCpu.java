@@ -12,7 +12,7 @@ import rikka.shizuku.Shizuku;
 final class AdvancedCpu {
     static final int REQUEST=5201;
     private final Activity activity;
-    private final Runnable changed;
+    private final Runnable changed,setup;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Shizuku.UserServiceArgs args;
@@ -37,8 +37,8 @@ final class AdvancedCpu {
         }
         @Override public void onServiceDisconnected(ComponentName name){detachState();message="CPU service disconnected";notifyChanged();}
     };
-    AdvancedCpu(Activity a,Runnable changed){
-        activity=a;this.changed=changed;preferences=a.getSharedPreferences("advanced_cpu",Context.MODE_PRIVATE);
+    AdvancedCpu(Activity a,Runnable changed,Runnable setup){
+        activity=a;this.changed=changed;this.setup=setup;preferences=a.getSharedPreferences("advanced_cpu",Context.MODE_PRIVATE);
         enabled=preferences.getBoolean("enabled",false);
         args=new Shizuku.UserServiceArgs(new ComponentName(a,CpuReadService.class)).processNameSuffix("cpu_monitor").tag("cpu_monitor").daemon(false).version(4);
         try{Shizuku.addBinderReceivedListenerSticky(received,ui);Shizuku.addBinderDeadListener(died,ui);Shizuku.addRequestPermissionResultListener(permission,ui);}catch(Exception ignored){}
@@ -54,14 +54,13 @@ final class AdvancedCpu {
     void toggle(){
         if(enabled){setEnabled(false);disconnect();message="Advanced CPU off";notifyChanged();return;}
         new AlertDialog.Builder(activity).setTitle("Enable real CPU diagnostics")
-            .setMessage("Optional Shizuku access uses Android's user-authorized wireless debugging service to read whole-device CPU counters. It is read-only, works only while this dashboard is visible, and may still be restricted by the device. Install and start Shizuku separately. No root is required.")
+            .setMessage("Optional Shizuku access uses Android's user-authorized wireless debugging service to read whole-device CPU counters. It is read-only, works only while this dashboard is visible, and may still be restricted by the device. Use the built-in Shizuku installer and start the companion once. No root is required.")
             .setNegativeButton("Cancel",null).setPositiveButton("Continue",(d,w)->request()).show();
     }
     private void request(){
         try{
             if(!Shizuku.pingBinder()||Shizuku.isPreV11()){
-                new AlertDialog.Builder(activity).setTitle("Start Shizuku first").setMessage("Install Shizuku, start it using its Wireless debugging instructions, then return and enable advanced CPU.")
-                    .setNegativeButton("Close",null).setPositiveButton("Shizuku website",(d,w)->{try{activity.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://shizuku.rikka.app/")));}catch(Exception ignored){}}).show();return;
+                setup.run();return;
             }
             if(Shizuku.checkSelfPermission()==PackageManager.PERMISSION_GRANTED){setEnabled(true);connect();}
             else{asking=true;Shizuku.requestPermission(REQUEST);}

@@ -1,4 +1,4 @@
-# G-Tech Server Monitor Android client 2.3.0
+# G-Tech Server Monitor Android client 2.4.0
 
 Native Android Java client for the Windows Server Monitor 2.0 service. No AndroidX or external app libraries are required.
 
@@ -58,3 +58,9 @@ System CPU usage first tries the Android kernel counters and then the official H
 The Shizuku 13.1.5 API and provider are standard Maven Central dependencies under the MIT license (included in APK assets). Its protected provider follows the upstream configuration. The non-daemon, foreground-only UserService exposes a single read-only CPU query: aggregate /proc/stat counters if permitted, otherwise the aggregate TOTAL value from the fixed Android cpuinfo diagnostic. It never accepts arbitrary commands, paths or privileged actions. It is unbound when monitoring pauses or the dashboard is backgrounded. No CPU or app-activity data is uploaded. If both sources are unavailable on a device, the app reports that fact instead of fabricating values. Device compatibility with Shizuku and the actual readings require on-device testing.
 
 The standalone CPU arithmetic/parser test is in android/tests/CpuStatsTest.java. The APK was compiled from the published Java source using Android SDK 35, D8 and the previously retained test signing key, and verified for APK structure, version and signature. The same signing identity and application ID allow existing locally-built APKs to update via GitHub.
+
+## Version 2.4.0: integrated Shizuku deployment
+
+The CPU diagnostics panel now has **Install Shizuku**, **Open Shizuku**, and **Developer settings** controls, plus installed/running status. The app downloads the original official Shizuku 13.6.0 release directly from RikkaApps GitHub, with progress, only approved HTTPS redirect hosts, exact byte length, pinned SHA-256, package name, version code and certificate checks. The original APK is not repackaged or bundled: the in-app installer fetches it on demand. Android still installs Shizuku as its own companion package and requires user confirmation. Existing Shizuku installations are opened without replacement. No system settings, ADB pairing, installation approval or permission grant is automated.
+
+After installing, open Shizuku and follow its wireless-debugging setup (https://shizuku.rikka.app/guide/setup/), then return to G-Tech and enable advanced CPU. A working authorized Shizuku service is required for this optional CPU source. CPU access and setup need device testing. The official release was verified with Android SDK signing tools, and the redirect allowlist test is in android/tests/ShizukuRedirectTest.java.
