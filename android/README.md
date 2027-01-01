@@ -1,4 +1,4 @@
-# G-Tech Server Monitor Android client 2.1.0
+# G-Tech Server Monitor Android client 2.2.0
 
 Native Android Java client for the Windows Server Monitor 2.0 service. No AndroidX or external app libraries are required.
 
@@ -30,3 +30,21 @@ Version 2.1.0 adds a responsive dark dashboard for phones, foldables and tablets
 - Pause/resume updates and export recent history to a user-selected CSV file through the Android document picker. The exported CSV contains timestamps, hostname and resource metrics, not pairing credentials.
 
 No server-side update or protocol change is needed. Live updates run only while the dashboard is in the foreground and not paused. The APK still requires a working BuildDesk Android toolchain; if the worker cannot resolve services.gradle.org, pre-provision the verified Gradle distribution, Android SDK and Android Gradle Plugin dependencies in its permitted cache. No APK was compiled or device-tested in the editing environment.
+
+## Android device dashboard (2.2.0)
+
+The app now opens to a local Android device dashboard. The Windows server button opens the secure existing remote-monitoring screen. No Windows service upgrade is required.
+
+- Live RAM, internal storage, battery, network rates and totals, OS version, hardware information, uptime, battery temperature and Android thermal state.
+- System CPU utilization and CPU frequency are shown only when the OS exposes those readings. Modern Android devices frequently restrict these counters; unavailable values show a dash. The monitor's own process CPU share and PSS memory are explicitly separate from the whole device.
+- Optional Android Usage Access lets the user view recent foreground activity time for apps. This is not per-process CPU or RAM monitoring; no root, accessibility service or device administrator is used.
+- Pause/resume, CSV export of recent local samples, and visible installed app version. Sampling runs in the foreground only. Local device metrics and app activity are not uploaded to the Windows service or GitHub.
+
+### GitHub in-app updates
+
+The dashboard's **Check update** button reads the public HTTPS manifest:
+https://raw.githubusercontent.com/G-Tech-marksman/Server-Monitor/main/updates/android.json
+
+An available newer version is confirmed by the user, downloaded with progress, checked against the manifest's size and SHA-256, checked for the same package and signing certificate as the installed APK, and passed to Android's package installer. Android must allow installs from this app and the user must confirm installation. No automatic/silent installation.
+
+For each future release, increment versionCode, retain applicationId and the same signing identity, publish the signed APK to updates/ with its versioned filename, and update android.json atomically with its exact version, byte length and SHA-256. Never put signing keys or passwords in GitHub. The 2.2.0 APK uses the same test signing key as the locally built 2.1.0 APK. A production release requires a separately secured release signing strategy; switching identities may require reinstalling. The locally compiled APK has been checked with SDK tools, but device installation, counters and end-to-end updating have not yet been tested on hardware.

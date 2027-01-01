@@ -1,0 +1,8 @@
+{
+  "versionCode": 3,
+  "versionName": "2.2.0",
+  "apk": "G-Tech-Server-Monitor-Android-2.2.0.apk",
+  "sha256": "58b34765f7413bf95028c76760ea4e00a8f4e1e0dc63f57a91d982b1efc3fc19",
+  "sizeBytes": 53724,
+  "notes": "Local Android device monitoring dashboard, Windows remote monitoring, app version display, and verified GitHub in-app updates."
+}

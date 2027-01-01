@@ -132,7 +132,7 @@ public final class MainActivity extends Activity {
     }
     private void showConnect() {
         LinearLayout page=page();
-        add(page,text("G-TECH",12,TEAL,true),-2);gap(page,7);
+        add(page,text("G-TECH  ·  v"+GitHubUpdater.versionName(this),12,TEAL,true),-2);gap(page,7);
         add(page,text("Server Monitor",29,TEXT,true),-2);gap(page,8);
         add(page,text("Connect to your Windows server over the local network or private VPN.",14,MUTED,false),-2);gap(page,24);
         add(page,text("Server address",13,MUTED,true),-2);gap(page,6);
@@ -146,6 +146,7 @@ public final class MainActivity extends Activity {
         add(page,show,45);gap(page,12);
         Button connect=button("Connect securely",true);add(page,connect,52);
         connect.setOnClickListener(v->connect());
+        gap(page,10);Button local=button("Android device dashboard",false);add(page,local,48);local.setOnClickListener(v->finish());
         gap(page,14);add(page,text("Copy the GTM1 code from the server setup. It verifies the server certificate and authenticates telemetry access. The code is not saved on your phone.",13,MUTED,false),-2);
     }
     private void connect() {
@@ -251,7 +252,7 @@ public final class MainActivity extends Activity {
         add(procs,procHeader,-2);gap(procs,8);processRows=column();add(procs,processRows,-2);
         expandProcesses=button(processLimit==5?"Show more processes":"Show top 5",false);add(procs,expandProcesses,42);expandProcesses.setVisibility(View.GONE);updateProcessList(newest);
         expandProcesses.setOnClickListener(v->{processLimit=processLimit==5?20:5;expandProcesses.setText(processLimit==5?"Show more processes":"Show top 5");updateProcessList(newest);});
-        add(root,text("Read-only  ·  Verified TLS  ·  v2.1.0",11,DIM,false),-2);
+        add(root,text("Read-only  ·  Verified TLS  ·  v"+GitHubUpdater.versionName(this),11,DIM,false),-2);
         refreshStatus();
     }
     private void applyChartMode(){
