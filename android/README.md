@@ -1,4 +1,4 @@
-# G-Tech Server Monitor Android client 2.2.0
+# G-Tech Server Monitor Android client 2.3.0
 
 Native Android Java client for the Windows Server Monitor 2.0 service. No AndroidX or external app libraries are required.
 
@@ -48,3 +48,13 @@ https://raw.githubusercontent.com/G-Tech-marksman/Server-Monitor/main/updates/an
 An available newer version is confirmed by the user, downloaded with progress, checked against the manifest's size and SHA-256, checked for the same package and signing certificate as the installed APK, and passed to Android's package installer. Android must allow installs from this app and the user must confirm installation. No automatic/silent installation.
 
 For each future release, increment versionCode, retain applicationId and the same signing identity, publish the signed APK to updates/ with its versioned filename, and update android.json atomically with its exact version, byte length and SHA-256. Never put signing keys or passwords in GitHub. The 2.2.0 APK uses the same test signing key as the locally built 2.1.0 APK. A production release requires a separately secured release signing strategy; switching identities may require reinstalling. The locally compiled APK has been checked with SDK tools, but device installation, counters and end-to-end updating have not yet been tested on hardware.
+
+## Version 2.3.0: app labels and CPU diagnostics
+
+Recent app activity resolves installed applications' OS-provided display names and icons, with package IDs as a secondary label or a fallback when the app is absent. Broad package visibility is used locally only to resolve these labels. Usage Access is still optional; foreground activity is not a process CPU/RAM measurement.
+
+System CPU usage first tries the Android kernel counters and then the official HardwarePropertiesManager CPU counters when the OS grants access. When these are unavailable, the user can enable **CPU diagnostics → Enable advanced CPU** using the official Shizuku app (https://shizuku.rikka.app/). Install and start Shizuku via its wireless-debugging instructions, return to G-Tech, explicitly enable the integration, and grant its requested access. The integration never starts ADB, requests device ownership, roots the phone, or changes OS security settings automatically.
+
+The Shizuku 13.1.5 API and provider are standard Maven Central dependencies under the MIT license (included in APK assets). Its protected provider follows the upstream configuration. The non-daemon, foreground-only UserService exposes a single read-only CPU query: aggregate /proc/stat counters if permitted, otherwise the aggregate TOTAL value from the fixed Android cpuinfo diagnostic. It never accepts arbitrary commands, paths or privileged actions. It is unbound when monitoring pauses or the dashboard is backgrounded. No CPU or app-activity data is uploaded. If both sources are unavailable on a device, the app reports that fact instead of fabricating values. Device compatibility with Shizuku and the actual readings require on-device testing.
+
+The standalone CPU arithmetic/parser test is in android/tests/CpuStatsTest.java. The APK was compiled from the published Java source using Android SDK 35, D8 and the previously retained test signing key, and verified for APK structure, version and signature. The same signing identity and application ID allow existing locally-built APKs to update via GitHub.

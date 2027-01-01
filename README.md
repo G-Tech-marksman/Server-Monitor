@@ -1,4 +1,4 @@
-# G-Tech Server Monitor — Windows 2.0.0 / Android 2.2.0
+# G-Tech Server Monitor — Windows 2.0.0 / Android 2.3.0
 A read-only Windows Server 2019 x64 performance dashboard with Windows service installation, a Windows remote client and an Android client.
 
 ## Build with BuildDesk
@@ -38,9 +38,9 @@ G-Tech-Server-Monitor.exe --client
 ```
 You may also rename a copy to G-Tech-Server-Monitor-Client.exe (opens connection directly). A copy named G-Tech-Server-Monitor-Setup.exe opens Windows service setup. These are role aliases of the same single-file binary, not different builds. No client installation is required.
 
-## Android dashboard and remote client — 2.2.0
+## Android dashboard and remote client — 2.3.0
 
-Install the APK from the android project or the versioned APK in updates/. It opens to a local Android device monitor with CPU (when available), RAM, internal storage, battery, thermal state, network rates, uptime, optional recent app activity and CSV export. Select Windows server on the dashboard, connect over your LAN/VPN, and enter the same address, port and pairing code. The responsive dark dashboard supports phones, foldables and tablets. It provides CPU, RAM, disk and network metric cards with sparklines; switchable history graphs; live/stale/offline/paused status; uptime, GPU readings if available, selected services and storage; and top 5 or 20 CPU/RAM processes. It shows indicative utilization warnings, supports pause/resume and exports recent sample history as CSV through the Android document picker. It refreshes automatically while visible and unpaused and stops polling when backgrounded. The Windows service 2.0.0 and pairing protocol are unchanged. The local dashboard also shows the installed version and provides a verified GitHub in-app updater with user-confirmed installation. See [Android build and dashboard notes](android/README.md).
+Install the APK from the android project or the versioned APK in updates/. It opens to a local Android device monitor with CPU (when available), RAM, internal storage, battery, thermal state, network rates, uptime, optional recent app activity with actual app names/icons and CSV export. Select Windows server on the dashboard, connect over your LAN/VPN, and enter the same address, port and pairing code. The responsive dark dashboard supports phones, foldables and tablets. It provides CPU, RAM, disk and network metric cards with sparklines; switchable history graphs; live/stale/offline/paused status; uptime, GPU readings if available, selected services and storage; and top 5 or 20 CPU/RAM processes. It shows indicative utilization warnings, supports pause/resume and exports recent sample history as CSV through the Android document picker. It refreshes automatically while visible and unpaused and stops polling when backgrounded. The Windows service 2.0.0 and pairing protocol are unchanged. Optional, explicitly authorized Shizuku CPU diagnostics are available when normal CPU counters are restricted. The local dashboard also shows the installed version and provides a verified GitHub in-app updater with user-confirmed installation. See [Android build and dashboard notes](android/README.md).
 
 ## Security and administration
 

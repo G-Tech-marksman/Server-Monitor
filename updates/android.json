@@ -1,8 +1,8 @@
 {
-  "versionCode": 3,
-  "versionName": "2.2.0",
-  "apk": "G-Tech-Server-Monitor-Android-2.2.0.apk",
-  "sha256": "58b34765f7413bf95028c76760ea4e00a8f4e1e0dc63f57a91d982b1efc3fc19",
-  "sizeBytes": 53724,
-  "notes": "Local Android device monitoring dashboard, Windows remote monitoring, app version display, and verified GitHub in-app updates."
+  "versionCode": 4,
+  "versionName": "2.3.0",
+  "apk": "G-Tech-Server-Monitor-Android-2.3.0.apk",
+  "sha256": "d23ff95668a80b010d8271b45bb650eb1f1c567fa76e8602a4a592c59f8ff16d",
+  "sizeBytes": 90748,
+  "notes": "App activity now displays real app labels and icons. Optional user-authorized Shizuku CPU diagnostics, automatic Android hardware counter support, and CPU source labels."
 }
