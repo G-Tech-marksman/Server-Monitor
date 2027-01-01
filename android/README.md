@@ -1,4 +1,4 @@
-# G-Tech Server Monitor Android client 2.0.0
+# G-Tech Server Monitor Android client 2.1.0
 
 Native Android Java client for the Windows Server Monitor 2.0 service. No AndroidX or external app libraries are required.
 
@@ -16,3 +16,17 @@ The project uses JDK 17, Android Gradle Plugin 8.7.3, Gradle 8.11.1 (official em
 ## Connect
 
 Install the Windows server service first. On the Android phone, use its LAN or private VPN, enter the server IP/hostname and port (default 9443), then paste the full private GTM1 pairing code from Windows setup. Data is read-only and encrypted with TLS 1.2. The pairing code pins the server certificate and authenticates the session. The code is held in memory only; reopening the app requires entering it again. The app reconnects while open and stops polling when backgrounded. Android device and actual network behavior require testing.
+
+## Mobile dashboard
+
+Version 2.1.0 adds a responsive dark dashboard for phones, foldables and tablets, compatible with the unchanged Windows monitor service 2.0.0:
+
+- Live CPU and RAM usage with sparklines, disk read/write and network receive/send rates.
+- Switchable CPU/RAM, disk I/O and network charts covering up to 120 server readings.
+- Connection status (connecting, live, stale, offline or paused) and latest reading.
+- Uptime, processor, GPU availability, process counts, active adapter counts, selected Windows services and storage volume usage.
+- Visible warnings at 90% CPU, physical RAM or visible volume utilization. These are indicative counter warnings, not a full hardware health diagnosis.
+- Top 5 or 20 processes, sortable by CPU or RAM.
+- Pause/resume updates and export recent history to a user-selected CSV file through the Android document picker. The exported CSV contains timestamps, hostname and resource metrics, not pairing credentials.
+
+No server-side update or protocol change is needed. Live updates run only while the dashboard is in the foreground and not paused. The APK still requires a working BuildDesk Android toolchain; if the worker cannot resolve services.gradle.org, pre-provision the verified Gradle distribution, Android SDK and Android Gradle Plugin dependencies in its permitted cache. No APK was compiled or device-tested in the editing environment.
