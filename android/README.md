@@ -1,4 +1,4 @@
-# G-Tech Server Monitor Android client 2.4.0
+# G-Tech Server Monitor Android client 2.5.0
 
 Native Android Java client for the Windows Server Monitor 2.0 service. No AndroidX or external app libraries are required.
 
@@ -64,3 +64,11 @@ The standalone CPU arithmetic/parser test is in android/tests/CpuStatsTest.java.
 The CPU diagnostics panel now has **Install Shizuku**, **Open Shizuku**, and **Developer settings** controls, plus installed/running status. The app downloads the original official Shizuku 13.6.0 release directly from RikkaApps GitHub, with progress, only approved HTTPS redirect hosts, exact byte length, pinned SHA-256, package name, version code and certificate checks. The original APK is not repackaged or bundled: the in-app installer fetches it on demand. Android still installs Shizuku as its own companion package and requires user confirmation. Existing Shizuku installations are opened without replacement. No system settings, ADB pairing, installation approval or permission grant is automated.
 
 After installing, open Shizuku and follow its wireless-debugging setup (https://shizuku.rikka.app/guide/setup/), then return to G-Tech and enable advanced CPU. A working authorized Shizuku service is required for this optional CPU source. CPU access and setup need device testing. The official release was verified with Android SDK signing tools, and the redirect allowlist test is in android/tests/ShizukuRedirectTest.java.
+
+## Version 2.5.0: native CPU capacity fallback
+
+Android 16 (API 36) and newer may expose the public SystemHealthManager.getCpuHeadroom API. G-Tech queries that API off the UI thread, respects the OS minimum polling interval, and uses documented public methods via reflection to retain compileSdk 35 compatibility. It requires no Shizuku, root, ADB setup or new permission. Actual support and temporarily unavailable values vary by device.
+
+Exact system CPU utilization remains the preferred metric. If exact utilization is unavailable but the native API returns a valid capacity reading, the CPU card changes to CPU HEADROOM and displays available capacity estimated for the calling app. This is not whole-device CPU busy-time utilization and cannot be interpreted as such. The history graph switches to a separate series, and CSV keeps utilization and headroom in different columns. Missing or unsupported values remain unavailable.
+
+The GitHub updater checks the Contents API first and uses a cache-busted raw manifest fallback, with the existing package/version/hash/signer verification unchanged. Public native API behavior and device support still require hardware testing; APK compilation, signature and native capacity range validation passed. See android/tests/NativeCpuCapacityTest.java.

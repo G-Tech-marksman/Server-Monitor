@@ -48,12 +48,27 @@ final class GitHubUpdater {
         HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setUseCaches(false);c.setInstanceFollowRedirects(false);c.setRequestProperty("Accept-Encoding","identity");c.setRequestProperty("Cache-Control","no-cache");
         if(c.getResponseCode()!=200){c.disconnect();throw new IOException("GitHub update response unavailable");}return c;
     }
-    private static Release fetchRelease()throws Exception{
-        HttpURLConnection c=connection(MANIFEST);
+    private static byte[] readJson(HttpURLConnection c)throws Exception{
         try(InputStream in=c.getInputStream();ByteArrayOutputStream b=new ByteArrayOutputStream()){
             byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(b.size()+n>65536)throw new IOException("Manifest too large");b.write(buf,0,n);}
-            return new Release(new JSONObject(b.toString("UTF-8")));
+            return b.toByteArray();
         }finally{c.disconnect();}
+    }
+    private static Release fetchRelease()throws Exception{
+        // Contents API first to avoid a stale raw-file CDN response after publication.
+        try{
+            URL u=new URL("https://api.github.com/repos/G-Tech-marksman/Server-Monitor/contents/updates/android.json?ref=main");
+            HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(12000);c.setReadTimeout(15000);c.setUseCaches(false);c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("Accept","application/vnd.github+json");c.setRequestProperty("User-Agent","G-Tech-Server-Monitor");c.setRequestProperty("Cache-Control","no-cache");
+            if(c.getResponseCode()!=200){c.disconnect();throw new IOException("GitHub API unavailable");}
+            JSONObject item=new JSONObject(new String(readJson(c),java.nio.charset.StandardCharsets.UTF_8));
+            if(!"updates/android.json".equals(item.getString("path"))||!"base64".equals(item.getString("encoding")))throw new IOException("Unexpected GitHub response");
+            byte[] data=android.util.Base64.decode(item.getString("content"),android.util.Base64.DEFAULT);
+            return new Release(new JSONObject(new String(data,java.nio.charset.StandardCharsets.UTF_8)));
+        }catch(Exception ignored){
+            HttpURLConnection c=connection(MANIFEST+"?t="+System.currentTimeMillis());
+            return new Release(new JSONObject(new String(readJson(c),java.nio.charset.StandardCharsets.UTF_8)));
+        }
     }
     void check(){
         if(dead||busy)return;busy=true;showProgress("Checking GitHub…",false);

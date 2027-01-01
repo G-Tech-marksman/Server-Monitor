@@ -1,8 +1,8 @@
 {
-  "versionCode": 5,
-  "versionName": "2.4.0",
-  "apk": "G-Tech-Server-Monitor-Android-2.4.0.apk",
-  "sha256": "53c254dcc3d9d3e2d2572bfb2ddbfd4baec10f3904974ac85bdd52839d54bccb",
-  "sizeBytes": 94844,
-  "notes": "Integrated official Shizuku companion installer, download progress, checksum and signer verification, Shizuku status and developer settings shortcuts."
+  "versionCode": 6,
+  "versionName": "2.5.0",
+  "apk": "G-Tech-Server-Monitor-Android-2.5.0.apk",
+  "sha256": "9fa7b0b26c037550fc34d11d4c0378c73196c3316d5747955b301e5b683a2e9b",
+  "sizeBytes": 98940,
+  "notes": "Native Android 16+ CPU headroom option without Shizuku, separate capacity history and CSV data, improved GitHub update freshness."
 }

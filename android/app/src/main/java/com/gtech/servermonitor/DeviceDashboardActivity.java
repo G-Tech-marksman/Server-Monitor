@@ -31,6 +31,8 @@ public final class DeviceDashboardActivity extends Activity {
     private CpuStats.Counters directPrevious;
     private long[] hardwareTotal,hardwareActive;
     private AdvancedCpu advanced;
+    private NativeCpuCapacity nativeCpu;
+    private TextView nativeStatus;
     private ShizukuSetup shizukuSetup;
     private TextView shizukuStatus;
     private Button setupButton;
@@ -49,24 +51,24 @@ public final class DeviceDashboardActivity extends Activity {
 
     static final class Sample {
         long time,uptime,totalRam=-1,freeRam=-1,totalStorage=-1,freeStorage=-1,rxBytes=-1,txBytes=-1;
-        double cpu=-1,appCpu=-1,ram=-1,storage=-1,battery=-1,rx=-1,tx=-1,temp=Double.NaN,volts=Double.NaN,current=Double.NaN;
+        double cpu=-1,cpuHeadroom=-1,appCpu=-1,ram=-1,storage=-1,battery=-1,rx=-1,tx=-1,temp=Double.NaN,volts=Double.NaN,current=Double.NaN;
         long ownPss=-1;
         int cores,thermal=-1,health=-1,frequency=-1,plugged,charging=-1;
         boolean lowMemory;
         String network="Unavailable",ips="—",cpuSource="";
         double value(int index) {
-            switch(index){case 0:return cpu;case 1:return ram;case 2:return rx;case 3:return tx;case 4:return battery;case 5:return storage;case 6:return appCpu;default:return -1;}
+            switch(index){case 0:return cpu;case 1:return ram;case 2:return rx;case 3:return tx;case 4:return battery;case 5:return storage;case 6:return appCpu;case 7:return cpuHeadroom;default:return -1;}
         }
     }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
-        updater=new GitHubUpdater(this);shizukuSetup=new ShizukuSetup(this,()->refreshAdvanced());advanced=new AdvancedCpu(this,()->refreshAdvanced(),()->shizukuSetup.action());
+        nativeCpu=new NativeCpuCapacity(this);updater=new GitHubUpdater(this);shizukuSetup=new ShizukuSetup(this,()->refreshAdvanced());advanced=new AdvancedCpu(this,()->refreshAdvanced(),()->shizukuSetup.action());
         buildPage();
     }
-    @Override protected void onResume(){super.onResume();active=true;resetRates();if(!paused){advanced.start();tick.run();}else render();if(updater!=null)updater.onResume();if(shizukuSetup!=null)shizukuSetup.onResume();}
-    @Override protected void onPause(){active=false;ui.removeCallbacks(tick);if(advanced!=null)advanced.stop();super.onPause();}
-    @Override protected void onDestroy(){ui.removeCallbacksAndMessages(null);if(updater!=null)updater.destroy();if(advanced!=null)advanced.destroy();if(shizukuSetup!=null)shizukuSetup.destroy();super.onDestroy();}
+    @Override protected void onResume(){super.onResume();active=true;resetRates();if(!paused){advanced.start();nativeCpu.start();tick.run();}else render();if(updater!=null)updater.onResume();if(shizukuSetup!=null)shizukuSetup.onResume();}
+    @Override protected void onPause(){active=false;ui.removeCallbacks(tick);if(advanced!=null)advanced.stop();if(nativeCpu!=null)nativeCpu.stop();super.onPause();}
+    @Override protected void onDestroy(){ui.removeCallbacksAndMessages(null);if(updater!=null)updater.destroy();if(advanced!=null)advanced.destroy();if(shizukuSetup!=null)shizukuSetup.destroy();if(nativeCpu!=null)nativeCpu.destroy();super.onDestroy();}
     @Override public void onConfigurationChanged(Configuration c){
         super.onConfigurationChanged(c);int y=scroll==null?0:scroll.getScrollY();buildPage();scroll.post(()->scroll.scrollTo(0,y));
     }
@@ -92,11 +94,11 @@ public final class DeviceDashboardActivity extends Activity {
     }
     private TextView info(LinearLayout l,String s){TextView t=text(s,13,MUTED,false);t.setLineSpacing(dp(4),1);add(l,t,-2);return t;}
     private final class Metric {
-        TextView value,detail; Plot spark;
+        TextView title,value,detail; Plot spark;
         Metric(LinearLayout r,String name,int color,int series,int second,boolean percent,int index){
             LinearLayout l=col();l.setPadding(dp(12),dp(12),dp(12),dp(10));l.setBackground(bg(PANEL,12,true));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);if(index>0)p.leftMargin=dp(8);r.addView(l,p);
-            add(l,text(name,12,color,true),-2);gap(l,5);
+            title=text(name,12,color,true);add(l,title,-2);gap(l,5);
             value=text("—",26,TEXT,true);value.setMaxLines(1);value.setAutoSizeTextTypeUniformWithConfiguration(12,26,1,android.util.TypedValue.COMPLEX_UNIT_SP);add(l,value,35);
             detail=text("Waiting for data",11,MUTED,false);detail.setMinLines(2);add(l,detail,-2);gap(l,6);
             spark=new Plot(series,second,color,BLUE,percent,false);add(l,spark,30);
@@ -117,7 +119,7 @@ public final class DeviceDashboardActivity extends Activity {
         windows.setOnClickListener(v->startActivity(new Intent(this,MainActivity.class)));
         update.setOnClickListener(v->updater.check());actions(root,windows,update);gap(root,8);
         pause=btn(paused?"Resume":"Pause",false);export=btn("Export CSV",false);
-        pause.setOnClickListener(v->{paused=!paused;ui.removeCallbacks(tick);resetRates();if(!paused&&active){advanced.start();tick.run();}else{advanced.stop();render();}});
+        pause.setOnClickListener(v->{paused=!paused;ui.removeCallbacks(tick);resetRates();if(!paused&&active){advanced.start();nativeCpu.start();tick.run();}else{advanced.stop();nativeCpu.stop();render();}});
         export.setOnClickListener(v->export());actions(root,pause,export);gap(root,14);
 
         add(root,text("Device overview",17,TEXT,true),-2);gap(root,8);
@@ -128,6 +130,7 @@ public final class DeviceDashboardActivity extends Activity {
         gap(root,8);r=row();r.setGravity(Gravity.TOP);networkRx=new Metric(r,"NETWORK RX",TEAL,2,-1,false,0);networkTx=new Metric(r,"NETWORK TX",BLUE,3,-1,false,1);add(root,r,-2);gap(root,12);
         LinearLayout cpuPanel=panel(root,"CPU diagnostics");
         advancedStatus=info(cpuPanel,"System CPU readings depend on device access.");
+        gap(cpuPanel,6);nativeStatus=info(cpuPanel,"Native CPU headroom");
         gap(cpuPanel,8);
         shizukuStatus=info(cpuPanel,"Checking Shizuku…");
         setupButton=btn("Install Shizuku",true);
@@ -156,13 +159,18 @@ public final class DeviceDashboardActivity extends Activity {
         for(int i=0;i<tabs.length;i++){tabs[i].setBackground(bg(i==chartMode?0xff17695f:PANEL,9,true));tabs[i].setTextColor(i==chartMode?TEAL:MUTED);}
         if(chartMode==1){chart.configure(2,3,TEAL,BLUE,false);legend.setText("Green: receive  ·  Blue: send  ·  bytes/sec");}
         else if(chartMode==2){chart.configure(4,-1,AMBER,BLUE,true);legend.setText("Battery charge  ·  percent");}
-        else {chart.configure(0,1,TEAL,BLUE,true);legend.setText("Green: system CPU, if accessible  ·  Blue: RAM");}
+        else if(latest!=null&&latest.cpu<0&&latest.cpuHeadroom>=0){chart.configure(7,1,TEAL,BLUE,true);legend.setText("Green: available CPU capacity estimate  ·  Blue: RAM");}
+        else {chart.configure(0,1,TEAL,BLUE,true);legend.setText("Green: measured system CPU, if accessible  ·  Blue: RAM");}
     }
     private void resetRates(){prevTick=prevRx=prevTx=prevAppCpu=prevCpuTotal=prevCpuIdle=-1;directPrevious=null;hardwareTotal=hardwareActive=null;}
     private void refreshAdvanced(){
         if(advancedStatus==null||advancedButton==null||advanced==null)return;
         advancedStatus.setText((latest!=null&&latest.cpu>=0?"CPU source: "+latest.cpuSource+"\n":"")+advanced.status());
         advancedButton.setText(advanced.enabled()?"Disable advanced CPU":"Enable advanced CPU");
+        if(nativeStatus!=null&&nativeCpu!=null){
+            String estimate=latest!=null&&latest.cpuHeadroom>=0?pct(latest.cpuHeadroom)+" available · estimate, not utilization":nativeCpu.status();
+            nativeStatus.setText("Native CPU headroom: "+estimate);
+        }
         if(shizukuSetup!=null&&shizukuStatus!=null&&setupButton!=null){
             shizukuStatus.setText(shizukuSetup.status());setupButton.setText(shizukuSetup.actionLabel());
             setupButton.setEnabled(!shizukuSetup.busy());
@@ -200,6 +208,7 @@ public final class DeviceDashboardActivity extends Activity {
             if(s.cpu<0&&a>=0){s.cpu=a;s.cpuSource=advanced.source();}
             advanced.sample();
         }
+        if(nativeCpu!=null){s.cpuHeadroom=nativeCpu.value();nativeCpu.poll();}
         try{long app=android.os.Process.getElapsedCpuTime();if(dt>0&&prevAppCpu>=0&&app>=prevAppCpu)s.appCpu=Math.max(0,Math.min(100,(app-prevAppCpu)*100.0/dt/s.cores));prevAppCpu=app;Debug.MemoryInfo m=new Debug.MemoryInfo();Debug.getMemoryInfo(m);s.ownPss=m.getTotalPss()*1024L;}catch(Exception ignored){}
         for(int i=0;i<Math.min(s.cores,32);i++)try(BufferedReader in=new BufferedReader(new FileReader("/sys/devices/system/cpu/cpu"+i+"/cpufreq/scaling_cur_freq"))){int k=Integer.parseInt(in.readLine().trim());if(k>0)s.frequency=Math.max(s.frequency,k);}catch(Exception ignored){}
         try{Intent b=registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));if(b!=null){int level=b.getIntExtra(BatteryManager.EXTRA_LEVEL,-1),scale=b.getIntExtra(BatteryManager.EXTRA_SCALE,-1);if(level>=0&&scale>0)s.battery=Math.min(100,100.0*level/scale);int temp=b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,Integer.MIN_VALUE);if(temp!=Integer.MIN_VALUE)s.temp=temp/10.0;int mv=b.getIntExtra(BatteryManager.EXTRA_VOLTAGE,-1);if(mv>0)s.volts=mv/1000.0;s.charging=b.getIntExtra(BatteryManager.EXTRA_STATUS,-1);s.plugged=b.getIntExtra(BatteryManager.EXTRA_PLUGGED,0);s.health=b.getIntExtra(BatteryManager.EXTRA_HEALTH,-1);}
@@ -216,7 +225,14 @@ public final class DeviceDashboardActivity extends Activity {
         status.setText(paused?"PAUSED":"LIVE");status.setTextColor(paused?AMBER:TEAL);status.setBackground(bg(paused?0xff372e27:0xff193f3b,8,false));pause.setText(paused?"Resume":"Pause");export.setEnabled(latest!=null);
         if(latest==null)return;
         Sample s=latest;stamp.setText((paused?"Paused snapshot":"Last reading")+"  ·  "+new SimpleDateFormat("HH:mm:ss",Locale.US).format(new Date(s.time)));
-        cpu.update(pct(s.cpu),s.cpu>=0?s.cpuSource+" · "+s.cores+" cores":"Unavailable · "+s.cores+" cores");
+        if(s.cpu>=0){
+            cpu.title.setText("CPU LOAD");cpu.spark.configure(0,-1,TEAL,BLUE,true);cpu.update(pct(s.cpu),s.cpuSource+" · "+s.cores+" cores");
+        }else if(s.cpuHeadroom>=0){
+            cpu.title.setText("CPU HEADROOM");cpu.spark.configure(7,-1,TEAL,BLUE,true);cpu.update(pct(s.cpuHeadroom),"Available capacity (est.) · not CPU usage");
+        }else{
+            cpu.title.setText("CPU LOAD");cpu.spark.configure(0,-1,TEAL,BLUE,true);cpu.update("—","System load unavailable · "+s.cores+" cores");
+        }
+        if(chartMode==0)configurePlot();
         ram.update(pct(s.ram),bytes(s.totalRam<0||s.freeRam<0?-1:s.totalRam-s.freeRam)+" / "+bytes(s.totalRam));
         storage.update(pct(s.storage),bytes(s.freeStorage)+" free");
         battery.update(pct(s.battery),charge(s.charging)+" · "+temperature(s.temp));
@@ -230,7 +246,7 @@ public final class DeviceDashboardActivity extends Activity {
         networkDetails.setText("Connection: "+s.network+"\nActive network IP:\n"+s.ips+"\nReceive: "+rate(s.rx)+"   Send: "+rate(s.tx)+"\nTotal since boot: "+bytes(s.rxBytes)+" received / "+bytes(s.txBytes)+" sent");
         String soc=Build.VERSION.SDK_INT>=31?Build.SOC_MANUFACTURER+" "+Build.SOC_MODEL:Build.HARDWARE;
         deviceDetails.setText("Android "+Build.VERSION.RELEASE+"  ·  API "+Build.VERSION.SDK_INT+"\nSecurity patch: "+Build.VERSION.SECURITY_PATCH+"\nSoC: "+soc+"\nCPU cores: "+s.cores+"   ABI: "+String.join(", ",Build.SUPPORTED_ABIS)+"\nCurrent sampled CPU frequency: "+(s.frequency>0?String.format(Locale.US,"%.2f GHz",s.frequency/1000000.0):"Unavailable"));
-        appDetails.setText("G-Tech monitor only\nCPU share: "+pct(s.appCpu)+"   PSS memory: "+bytes(s.ownPss)+"\nSystem CPU uses available Android counters or optional read-only Shizuku. Other apps' CPU/RAM and GPU/disk I/O may remain restricted.");
+        appDetails.setText("G-Tech monitor only\nCPU share: "+pct(s.appCpu)+"   PSS memory: "+bytes(s.ownPss)+"\nSystem CPU uses available Android counters or optional read-only Shizuku. Native CPU headroom estimates available capacity for this app; it is not actual whole-device load. Other apps' CPU/RAM and GPU/disk I/O may remain restricted.");
     }
     private boolean hasUsage(){try{AppOpsManager a=(AppOpsManager)getSystemService(APP_OPS_SERVICE);return a.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,android.os.Process.myUid(),getPackageName())==AppOpsManager.MODE_ALLOWED;}catch(Exception e){return false;}}
     private void updateUsage(){
@@ -251,9 +267,9 @@ public final class DeviceDashboardActivity extends Activity {
         }catch(Exception e){info(usageRows,"App activity unavailable.");}
     }
     private void export(){
-        if(history.isEmpty())return;StringBuilder b=new StringBuilder("timestamp,system_cpu_percent,ram_percent,storage_percent,battery_percent,battery_temp_c,network_rx_bytes_sec,network_tx_bytes_sec,monitor_cpu_share_percent\n");
+        if(history.isEmpty())return;StringBuilder b=new StringBuilder("timestamp,system_cpu_percent,cpu_headroom_percent,ram_percent,storage_percent,battery_percent,battery_temp_c,network_rx_bytes_sec,network_tx_bytes_sec,monitor_cpu_share_percent\n");
         SimpleDateFormat fmt=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",Locale.US);
-        for(Sample s:history)b.append(fmt.format(new Date(s.time))).append(',').append(csv(s.cpu)).append(',').append(csv(s.ram)).append(',').append(csv(s.storage)).append(',').append(csv(s.battery)).append(',').append(Double.isFinite(s.temp)?String.format(Locale.US,"%.1f",s.temp):"").append(',').append(csv(s.rx)).append(',').append(csv(s.tx)).append(',').append(csv(s.appCpu)).append('\n');
+        for(Sample s:history)b.append(fmt.format(new Date(s.time))).append(',').append(csv(s.cpu)).append(',').append(csv(s.cpuHeadroom)).append(',').append(csv(s.ram)).append(',').append(csv(s.storage)).append(',').append(csv(s.battery)).append(',').append(Double.isFinite(s.temp)?String.format(Locale.US,"%.1f",s.temp):"").append(',').append(csv(s.rx)).append(',').append(csv(s.tx)).append(',').append(csv(s.appCpu)).append('\n');
         pendingCsv=b.toString();Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("text/csv");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"GTech-Android-"+new SimpleDateFormat("yyyyMMdd-HHmmss",Locale.US).format(new Date())+".csv");try{startActivityForResult(i,EXPORT);}catch(Exception e){pendingCsv=null;Toast.makeText(this,"File picker unavailable.",Toast.LENGTH_SHORT).show();}
     }
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req!=EXPORT)return;String s=pendingCsv;pendingCsv=null;if(result!=RESULT_OK||data==null||data.getData()==null||s==null)return;try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"w")){if(out==null)throw new IOException();out.write(s.getBytes(StandardCharsets.UTF_8));Toast.makeText(this,"CSV saved",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"CSV save failed",Toast.LENGTH_LONG).show();}}
